@@ -1,0 +1,10 @@
+{
+    "PATH_MUSIC_INFO": "./music_info.csv",
+    "PATH_MUSIC_ALIAS": "./music_alias.xlsx",
+    "PATH_EXPORT": "./output.mp3",
+    "PATH_REPORT": "./report.txt",
+    "FADE_IN": "1000",
+    "FADE_OUT": "1000",
+    "RAND_SEED": "weDance",
+    "PATH_COUNTDOWN": "./countdown_3s.mp3"
+}

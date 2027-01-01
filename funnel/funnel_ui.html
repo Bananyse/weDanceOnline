@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>weDance 入料漏斗 · 波形打点台</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111827;
+    --card: #172033;
+    --border: #263248;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --green: #10b981;
+    --green-soft: rgba(16, 185, 129, 0.22);
+    --amber: #f59e0b;
+    --purple: #a855f7;
+    --purple-soft: rgba(168, 85, 247, 0.22);
+    --red: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    height: 54px;
+    background: #0f172a;
+    border-bottom: 1px solid var(--border);
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+  .pill {
+    font-size: 11px; padding: 3px 9px; border-radius: 999px;
+    border: 1px solid var(--border); color: var(--muted); background: #162033;
+  }
+  .pill.safe { border-color: rgba(16,185,129,0.45); color: #6ee7b7; background: rgba(16,185,129,0.12); }
+  .hdr-actions { display: flex; align-items: center; gap: 8px; }
+
+  button {
+    cursor: pointer; border: 1px solid var(--border); background: #1e293b; color: var(--text);
+    border-radius: 7px; padding: 6px 12px; font-size: 13px; transition: all .12s;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  button:hover { background: #293548; border-color: #3b4b66; }
+  button.primary { background: #2563eb; border-color: #3b82f6; color: #fff; font-weight: 600; }
+  button.primary:hover { background: #1d4ed8; }
+  button.green { background: #059669; border-color: #10b981; color: #fff; font-weight: 600; }
+  button.green:hover { background: #047857; }
+  button.amber { background: rgba(245,158,11,0.18); border-color: rgba(245,158,11,0.5); color: #fcd34d; }
+  button.amber:hover { background: rgba(245,158,11,0.28); }
+  button.purple { background: rgba(168,85,247,0.18); border-color: rgba(168,85,247,0.5); color: #d8b4fe; }
+  button.purple:hover { background: rgba(168,85,247,0.3); }
+  button.danger { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.4); color: #fca5a5; }
+  button.sm { padding: 4px 8px; font-size: 12px; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .layout { flex: 1; display: flex; min-height: 0; }
+  aside {
+    width: 310px; flex-shrink: 0; background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .tabs { display: flex; border-bottom: 1px solid var(--border); }
+  .tab {
+    flex: 1; text-align: center; padding: 10px 4px; font-size: 12px; font-weight: 600;
+    color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent;
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); background: rgba(56,189,248,0.06); }
+  .search-wrap { padding: 10px; border-bottom: 1px solid var(--border); }
+  input, select {
+    background: #0f172a; border: 1px solid var(--border); color: var(--text);
+    border-radius: 6px; padding: 6px 9px; font-size: 13px; width: 100%; outline: none;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  .queue-list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .q-item {
+    padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--card);
+    cursor: pointer; transition: all .12s;
+  }
+  .q-item:hover { border-color: #3b4f70; }
+  .q-item.active { border-color: var(--accent); background: rgba(56,189,248,0.12); }
+  .q-title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .q-meta { display: flex; align-items: center; justify-content: space-between; margin-top: 5px; font-size: 11px; color: var(--muted); }
+  .badge { padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .badge.ready { background: rgba(16,185,129,0.2); color: #6ee7b7; }
+  .badge.draft { background: rgba(245,158,11,0.2); color: #fcd34d; }
+  .badge.todo { background: rgba(148,163,184,0.16); color: #cbd5e1; }
+  .badge.warn { background: rgba(239,68,68,0.2); color: #fca5a5; }
+
+  main { flex: 1; overflow-y: auto; padding: 16px 20px 28px; display: flex; flex-direction: column; gap: 14px; }
+  .empty-state {
+    margin: auto; text-align: center; max-width: 480px; padding: 36px;
+    background: var(--card); border: 1px dashed var(--border); border-radius: 12px;
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+  }
+  .card-title {
+    font-size: 13px; font-weight: 700; color: #cbd5e1; margin-bottom: 10px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .track-hdr { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .track-name-input { font-size: 16px; font-weight: 700; max-width: 620px; background: #0f172a; }
+  .dup-banner {
+    background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.45);
+    color: #fde68a; border-radius: 8px; padding: 8px 12px; font-size: 12px;
+  }
+
+  /* Waveform */
+  .wave-wrap { position: relative; background: #0a0f1d; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  #waveCanvas { width: 100%; height: 150px; display: block; cursor: crosshair; }
+  #waveTooltip {
+    position: absolute; top: 6px; pointer-events: none; background: rgba(15,23,42,0.92);
+    border: 1px solid var(--border); color: #f8fafc; font-size: 11px; font-family: monospace;
+    padding: 2px 6px; border-radius: 4px; display: none;
+  }
+  .transport {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    flex-wrap: wrap; margin-top: 10px;
+  }
+  .grp { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .time-readout {
+    font-family: monospace; font-size: 13px; color: var(--accent);
+    background: #0f172a; border: 1px solid var(--border); padding: 5px 10px; border-radius: 6px;
+  }
+  .cut-box {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
+  }
+  .cut-input { width: 88px; text-align: center; font-family: monospace; font-weight: 700; }
+  .cut-len { font-family: monospace; font-size: 12px; color: #6ee7b7; min-width: 64px; }
+
+  .grid-meta { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 10px; }
+  .grid-meta-2 { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 10px; }
+  label.fld { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); }
+
+  .extra-row {
+    display: grid; grid-template-columns: 140px 84px 84px 1fr auto; gap: 8px;
+    align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(38,50,72,0.6);
+  }
+  .extra-row:last-child { border-bottom: none; }
+
+  .shortcut-bar {
+    background: #0f172a; border-top: 1px solid var(--border); padding: 6px 18px;
+    font-size: 11px; color: var(--muted); display: flex; gap: 16px; flex-wrap: wrap; flex-shrink: 0;
+  }
+  kbd {
+    background: #1e293b; border: 1px solid #334155; border-radius: 4px;
+    padding: 1px 5px; font-family: monospace; color: #e2e8f0; font-size: 11px;
+  }
+
+  /* Modal */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(2,6,23,0.72);
+    display: none; align-items: center; justify-content: center; z-index: 50;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    width: 820px; max-width: 94vw; max-height: 85vh; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 12px; display: flex; flex-direction: column;
+  }
+  .modal-hdr {
+    padding: 14px 18px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; font-weight: 700;
+  }
+  .modal-body { padding: 14px 18px; overflow-y: auto; flex: 1; font-size: 12px; }
+  .modal-ftr {
+    padding: 12px 18px; border-top: 1px solid var(--border);
+    display: flex; justify-content: flex-end; gap: 8px;
+  }
+  pre.patch-pre {
+    background: #090e1a; border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px; overflow-x: auto; font-size: 11.5px; color: #cbd5e1; white-space: pre-wrap;
+  }
+  #toast {
+    position: fixed; bottom: 44px; right: 20px; background: #1e293b; border: 1px solid var(--accent);
+    color: #f8fafc; padding: 8px 14px; border-radius: 8px; font-size: 13px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45); opacity: 0; pointer-events: none; transition: opacity .2s;
+    z-index: 60;
+  }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span>🎛️ weDance 入料漏斗</span>
+    <span class="pill safe">🛡️ 草稿模式 · 绝不改动正式曲库</span>
+    <span class="pill" id="saveStatus">就绪</span>
+  </div>
+  <div class="hdr-actions">
+    <button onclick="refreshQueue()">🔄 重新扫描漏斗</button>
+    <button class="primary" onclick="openPatchModal()">📦 审核 / 导出入库草稿 (<span id="readyCount">0</span>)</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <div class="tabs">
+      <div class="tab active" data-tab="funnel" onclick="switchTab('funnel')">漏斗新曲 (<span id="cntFunnel">0</span>)</div>
+      <div class="tab" data-tab="untagged" onclick="switchTab('untagged')">库内待标 (<span id="cntUntagged">0</span>)</div>
+      <div class="tab" data-tab="library" onclick="switchTab('library')">查库加档</div>
+    </div>
+    <div class="search-wrap">
+      <input id="queueSearch" placeholder="过滤当前列表 / 查库搜歌名或别名..." oninput="onSearchInput()" />
+    </div>
+    <div class="queue-list" id="queueList"></div>
+  </aside>
+
+  <main id="mainPanel">
+    <div class="empty-state" id="emptyState">
+      <div style="font-size: 36px; margin-bottom: 10px;">📥</div>
+      <h3 style="margin: 0 0 8px;">把下载好的 MP3 丢进「漏斗」文件夹即可开始</h3>
+      <p style="color: var(--muted); font-size: 13px; line-height: 1.6; margin: 0 0 14px;">
+        投放目录：<code id="funnelDirLabel" style="color:#7dd3fc;">./漏斗</code><br/>
+        放进去后点右上角「🔄 重新扫描漏斗」；或者现在就可以切到左侧「查库加档」选一首老歌体验波形打点与起手试听！
+      </p>
+      <button class="primary" onclick="switchTab('library')">🔍 去「查库加档」先试玩一下</button>
+    </div>
+
+    <div id="editorWrap" style="display:none; flex-direction:column; gap:14px;">
+      <!-- Track header -->
+      <div class="card">
+        <div class="track-hdr">
+          <div style="flex:1; min-width:260px;">
+            <div style="font-size:11px; color:var(--muted); margin-bottom:4px;">
+              标准文件名（入库后第1列 / 磁盘文件名，不含扩展名） · 源路径：<code id="srcPathText"></code>
+            </div>
+            <input id="inpStdName" class="track-name-input" oninput="onFieldEdit()" />
+          </div>
+          <div class="grp">
+            <button id="btnToggleReady" class="green" onclick="toggleReadyAndNext()">✅ 标记已就绪 &amp; 下一首</button>
+          </div>
+        </div>
+        <div id="dupBanner" class="dup-banner" style="display:none; margin-top:10px;"></div>
+      </div>
+
+      <!-- Waveform Studio -->
+      <div class="card">
+        <div class="card-title">
+          <span>🌊 波形打点台（点击跳转 · 拖拽绿边调起止）</span>
+          <span style="font-size:11px; color:var(--muted);" id="waveInfo">加载波形中...</span>
+        </div>
+        <div class="wave-wrap">
+          <canvas id="waveCanvas"></canvas>
+          <div id="waveTooltip">0:00 (0s)</div>
+        </div>
+
+        <div class="transport">
+          <div class="grp">
+            <button id="btnPlay" class="primary" onclick="togglePlay()">▶ 播放</button>
+            <button class="sm" onclick="seekRel(-5)">⏪ -5s</button>
+            <button class="sm" onclick="seekRel(-1)">◀ -1s</button>
+            <button class="sm" onclick="seekRel(1)">+1s ▶</button>
+            <button class="sm" onclick="seekRel(5)">+5s ⏩</button>
+            <span class="time-readout" id="timeReadout">00:00.0 / 00:00.0</span>
+          </div>
+          <div class="grp">
+            <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; color:var(--muted); cursor:pointer;">
+              <input type="checkbox" id="chkCountdown" checked style="width:auto;" /> 试听起手带倒计时
+            </label>
+            <button class="amber" onclick="auditionIntro()" title="快捷键 Q：倒计时+淡入后持续播放">🎧 试听起手 (Q)</button>
+            <button class="amber" onclick="auditionOutro()" title="快捷键 E：终点前5秒淡出自动停">🎧 试听收尾 (E)</button>
+          </div>
+        </div>
+
+        <div class="cut-box">
+          <span style="font-size:12px; color:#6ee7b7; font-weight:700;">主副歌区间：</span>
+          <button class="sm" onclick="markBegin()" title="快捷键 [">[ 设起点</button>
+          <input id="inpBegin" class="cut-input" placeholder="起点(秒)" onchange="onTimeInput('begin')" />
+          <button id="btnPrep8" class="sm" onclick="togglePrep8()" title="快捷键 P：幂等开关，不会重复叠减">⏱️ +8s 上台准备 (P)</button>
+          <span style="color:var(--muted);">~</span>
+          <input id="inpEnd" class="cut-input" placeholder="终点(秒)" onchange="onTimeInput('end')" />
+          <button class="sm" onclick="markEnd()" title="快捷键 ]">] 设终点</button>
+          <span class="cut-len" id="cutLenLabel">长度: —</span>
+          <span style="font-size:11px; color:var(--muted);">支持快捷输入如 <code>1.25</code> / <code>1:25-</code></span>
+        </div>
+      </div>
+
+      <!-- Metadata & Category -->
+      <div class="card">
+        <div class="card-title"><span>🏷️ 分类目录与别名表（严格对应 music_alias.xlsx 4+ 列）</span></div>
+        <div class="grid-meta">
+          <label class="fld">
+            目标分类目录 (music/...)
+            <select id="selCategory" onchange="onFieldEdit()"></select>
+          </label>
+          <label class="fld">
+            第2列：曲目本名
+            <input id="inpTitle" placeholder="歌曲本名" oninput="onFieldEdit()" />
+          </label>
+          <label class="fld">
+            第3列：英文名 / 罗马音 (选填)
+            <input id="inpEnName" placeholder="选填" oninput="onFieldEdit()" />
+          </label>
+          <label class="fld">
+            第4列：官方译名 (选填)
+            <input id="inpCnName" placeholder="选填" oninput="onFieldEdit()" />
+          </label>
+        </div>
+        <div class="grid-meta-2">
+          <label class="fld">
+            第5+列：其它野生别名（多个用 / 分隔）
+            <input id="inpExtraAliases" placeholder="例：金泽单相思 / 莲之空单相思" oninput="onFieldEdit()" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Extra Cuts (Sidecar music_cuts.json) -->
+      <div class="card">
+        <div class="card-title">
+          <span>🟣 额外起止档位（旁路 music_cuts.json，如「变色」「甩手」「后半曲」）</span>
+          <button class="sm purple" onclick="addExtraCut()">＋ 新增档位</button>
+        </div>
+        <div id="extraCutsContainer"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="shortcut-bar">
+  <span><kbd>Space</kbd> 播放/暂停</span>
+  <span><kbd>←</kbd><kbd>→</kbd> 微调 ±1s (<kbd>Shift</kbd> ±5s)</span>
+  <span><kbd>[</kbd> 设起点</span>
+  <span><kbd>P</kbd> 开关 8s 上台准备(防叠减)</span>
+  <span><kbd>]</kbd> 设终点</span>
+  <span><kbd>Q</kbd> 试听起手(倒计时+淡入并继续播)</span>
+  <span><kbd>E</kbd> 试听收尾(淡出)</span>
+  <span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> 标记已就绪并下一首</span>
+</div>
+
+<!-- Patch Preview Modal -->
+<div class="modal-bg" id="patchModal">
+  <div class="modal">
+    <div class="modal-hdr">
+      <span>📦 入库审核清单（只读预览 · 不会改动正式库）</span>
+      <button class="sm" onclick="closePatchModal()">✕ 关闭</button>
+    </div>
+    <div class="modal-body" id="patchModalBody">加载中...</div>
+    <div class="modal-ftr">
+      <button onclick="closePatchModal()">关闭</button>
+      <button class="primary" onclick="exportPatchFile()">💾 导出 funnel/drafts/ingest_patch.json</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+let META = { categories: [], fade_in: 1000, fade_out: 1000, countdown_path: './countdown_3s.mp3' };
+let QUEUE = { funnel: [], untagged: [], library: [] };
+let activeTab = 'funnel';
+let currentItem = null;
+let waveData = null;
+let saveTimer = null;
+let libSearchTimer = null;
+
+// Web Audio + HTMLAudio player with real-time GainNode fade in/out!
+const audioEl = new Audio();
+audioEl.crossOrigin = 'anonymous';
+const cdEl = new Audio();
+cdEl.crossOrigin = 'anonymous';
+
+let audioCtx = null;
+let trackSrcNode = null;
+let trackGainNode = null;
+let auditionStopTimer = null;
+let cdWaitTimer = null;
+let draggingHandle = null; // 'begin' | 'end' | null
+
+function ensureAudioGraph() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    trackSrcNode = audioCtx.createMediaElementSource(audioEl);
+    trackGainNode = audioCtx.createGain();
+    trackSrcNode.connect(trackGainNode);
+    trackGainNode.connect(audioCtx.destination);
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function clearAuditionTimers() {
+  if (auditionStopTimer) { clearTimeout(auditionStopTimer); auditionStopTimer = null; }
+  if (cdWaitTimer) { clearTimeout(cdWaitTimer); cdWaitTimer = null; }
+  cdEl.pause();
+  cdEl.currentTime = 0;
+  if (trackGainNode && audioCtx) {
+    trackGainNode.gain.cancelScheduledValues(audioCtx.currentTime);
+    trackGainNode.gain.setValueAtTime(1.0, audioCtx.currentTime);
+  }
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+function fmtSec(s) {
+  if (s == null || isNaN(s) || s < 0) return '00:00.0';
+  const m = Math.floor(s / 60);
+  const rem = (s - m * 60).toFixed(1).padStart(4, '0');
+  return `${String(m).padStart(2, '0')}:${rem}`;
+}
+
+function parseEzTime(str) {
+  let t = String(str || '').trim();
+  if (!t) return -1;
+  let sub8 = false;
+  if (t.endsWith('-')) { sub8 = true; t = t.slice(0, -1).trim(); }
+  let val = -1;
+  if (t.includes('.')) {
+    const [m, s] = t.split('.').map(Number);
+    if (!isNaN(m) && !isNaN(s)) val = m * 60 + s;
+  } else if (t.includes(':')) {
+    const [m, s] = t.split(':').map(Number);
+    if (!isNaN(m) && !isNaN(s)) val = m * 60 + s;
+  } else {
+    const n = Number(t);
+    if (!isNaN(n)) val = Math.round(n);
+  }
+  if (val < 0) return -1;
+  return sub8 ? Math.max(0, val - 8) : val;
+}
+
+async function init() {
+  META = await (await fetch('/api/meta')).json();
+  document.getElementById('funnelDirLabel').textContent = META.funnel_dir;
+  cdEl.src = `/api/audio?path=${encodeURIComponent(META.countdown_path)}`;
+
+  const sel = document.getElementById('selCategory');
+  sel.innerHTML = META.categories.map(c => `<option value="${c}">${c}</option>`).join('');
+  await refreshQueue();
+  requestAnimationFrame(drawLoop);
+}
+
+async function refreshQueue() {
+  const data = await (await fetch('/api/queue')).json();
+  QUEUE.funnel = data.funnel;
+  QUEUE.untagged = data.untagged;
+  document.getElementById('cntFunnel').textContent = data.funnel.length;
+  document.getElementById('cntUntagged').textContent = data.untagged.length;
+  updateReadyBadge();
+  renderQueueList();
+
+  if (!currentItem) {
+    if (QUEUE.funnel.length > 0) selectItem(QUEUE.funnel[0]);
+    else if (QUEUE.untagged.length > 0 && activeTab === 'untagged') selectItem(QUEUE.untagged[0]);
+  }
+  showToast(`已扫描：漏斗 ${data.funnel.length} 首，库内待标 ${data.untagged.length} 首`);
+}
+
+function updateReadyBadge() {
+  const all = [...QUEUE.funnel, ...QUEUE.untagged, ...QUEUE.library];
+  const seen = new Set();
+  let cnt = 0;
+  for (const it of all) {
+    if (!seen.has(it.id)) {
+      seen.add(it.id);
+      if (it.ready) cnt++;
+    }
+  }
+  document.getElementById('readyCount').textContent = cnt;
+}
+
+function switchTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.tab').forEach(el => el.classList.toggle('active', el.dataset.tab === tab));
+  if (tab === 'library' && QUEUE.library.length === 0) {
+    fetchLibrary(document.getElementById('queueSearch').value);
+  } else {
+    renderQueueList();
+  }
+}
+
+function onSearchInput() {
+  const kw = document.getElementById('queueSearch').value;
+  if (activeTab === 'library') {
+    clearTimeout(libSearchTimer);
+    libSearchTimer = setTimeout(() => fetchLibrary(kw), 200);
+  } else {
+    renderQueueList();
+  }
+}
+
+async function fetchLibrary(q) {
+  const res = await (await fetch(`/api/library?q=${encodeURIComponent(q || '')}&limit=60`)).json();
+  QUEUE.library = res.items;
+  renderQueueList();
+}
+
+function getVisibleList() {
+  const kw = (document.getElementById('queueSearch').value || '').trim().toLowerCase();
+  const list = QUEUE[activeTab] || [];
+  if (!kw || activeTab === 'library') return list;
+  return list.filter(it =>
+    (it.std_name || '').toLowerCase().includes(kw) ||
+    (it.title || '').toLowerCase().includes(kw) ||
+    (it.extra_aliases || '').toLowerCase().includes(kw)
+  );
+}
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function renderQueueList() {
+  const container = document.getElementById('queueList');
+  const list = getVisibleList();
+  window._visibleQueue = list;
+  if (list.length === 0) {
+    container.innerHTML = `<div style="padding:20px; text-align:center; color:var(--muted); font-size:12px;">
+      ${activeTab === 'funnel' ? '漏斗目录里暂无音频文件<br/>请拖入 .mp3 后点右上角重新扫描' : '暂无匹配曲目'}
+    </div>`;
+    return;
+  }
+  container.innerHTML = list.map((it, idx) => {
+    const active = currentItem && currentItem.id === it.id ? 'active' : '';
+    const stBadge = it.ready
+      ? '<span class="badge ready">✅ 已就绪</span>'
+      : (it.has_draft ? '<span class="badge draft">✏️ 草稿</span>' : '<span class="badge todo">待处理</span>');
+    const cutStr = (it.begin >= 0 && it.end > it.begin) ? `${it.begin}~${it.end}s` : '未打点';
+    const warn = (it.dup_matches && it.dup_matches.length) ? '<span class="badge warn">疑似重名</span>' : '';
+    const safeName = escapeHtml(it.std_name);
+    return `<div class="q-item ${active}" onclick="selectVisibleIndex(${idx})">
+      <div class="q-title" title="${safeName}">${safeName}</div>
+      <div class="q-meta">
+        <span>${cutStr}${it.extra_cuts && it.extra_cuts.length ? ` · +${it.extra_cuts.length}档` : ''}</span>
+        <span style="display:flex; gap:4px;">${warn}${stBadge}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function selectVisibleIndex(idx) {
+  const found = (window._visibleQueue || [])[idx];
+  if (found) selectItem(found);
+}
+
+async function selectItem(item) {
+  clearAuditionTimers();
+  audioEl.pause();
+  currentItem = item;
+  waveData = null;
+
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('editorWrap').style.display = 'flex';
+
+  document.getElementById('srcPathText').textContent = item.rel_path;
+  document.getElementById('inpStdName').value = item.std_name || '';
+  document.getElementById('inpTitle').value = item.title || '';
+  document.getElementById('inpEnName').value = item.en_name || '';
+  document.getElementById('inpCnName').value = item.cn_name || '';
+  document.getElementById('inpExtraAliases').value = item.extra_aliases || '';
+  document.getElementById('inpBegin').value = item.begin >= 0 ? item.begin : '';
+  document.getElementById('inpEnd').value = item.end >= 0 ? item.end : '';
+
+  const sel = document.getElementById('selCategory');
+  if (item.category && ![...sel.options].some(o => o.value === item.category)) {
+    const opt = document.createElement('option');
+    opt.value = item.category; opt.textContent = item.category;
+    sel.appendChild(opt);
+  }
+  sel.value = item.category || (META.categories[0] || '');
+
+  const dupEl = document.getElementById('dupBanner');
+  if (item.dup_matches && item.dup_matches.length > 0) {
+    dupEl.style.display = 'block';
+    dupEl.innerHTML = `⚠️ <b>曲库查重提示</b>：库里已有疑似同名/同曲条目：${item.dup_matches.map(x => `<code>${x}</code>`).join(' / ')}（若为不同版本可忽略）`;
+  } else if (item.hint_query) {
+    dupEl.style.display = 'block';
+    dupEl.innerHTML = `💡 已自动关联筛单记录「${item.hint_query}」的预填信息`;
+  } else {
+    dupEl.style.display = 'none';
+  }
+
+  updateCutLenLabel();
+  updatePrep8Btn();
+  updateReadyBtn();
+  renderExtraCuts();
+  renderQueueList();
+
+  // Load audio & waveform
+  document.getElementById('waveInfo').textContent = '正在提取波形...';
+  audioEl.src = `/api/audio?path=${encodeURIComponent(item.rel_path)}`;
+  audioEl.load();
+
+  try {
+    const wf = await (await fetch(`/api/waveform?path=${encodeURIComponent(item.rel_path)}`)).json();
+    if (currentItem && currentItem.id === item.id) {
+      waveData = wf;
+      document.getElementById('waveInfo').textContent = `总长 ${fmtSec(wf.duration)} (${Math.round(wf.duration)}s) · ${wf.sample_rate}Hz`;
+      drawWaveform();
+    }
+  } catch (err) {
+    document.getElementById('waveInfo').textContent = '波形提取失败';
+  }
+}
+
+function updateCutLenLabel() {
+  if (!currentItem) return;
+  const b = currentItem.begin, e = currentItem.end;
+  const el = document.getElementById('cutLenLabel');
+  if (b >= 0 && e > b) el.textContent = `长度: ${e - b}s`;
+  else el.textContent = '长度: —';
+}
+
+function updateReadyBtn() {
+  const btn = document.getElementById('btnToggleReady');
+  if (!currentItem) return;
+  if (currentItem.ready) {
+    btn.textContent = '✅ 已就绪 (点击取消)';
+    btn.className = 'amber';
+  } else {
+    btn.textContent = '✅ 标记已就绪 & 下一首';
+    btn.className = 'green';
+  }
+}
+
+function onFieldEdit() {
+  if (!currentItem) return;
+  currentItem.std_name = document.getElementById('inpStdName').value;
+  currentItem.category = document.getElementById('selCategory').value;
+  currentItem.title = document.getElementById('inpTitle').value;
+  currentItem.en_name = document.getElementById('inpEnName').value;
+  currentItem.cn_name = document.getElementById('inpCnName').value;
+  currentItem.extra_aliases = document.getElementById('inpExtraAliases').value;
+  scheduleSave();
+}
+
+function onTimeInput(which) {
+  if (!currentItem) return;
+  const raw = document.getElementById(which === 'begin' ? 'inpBegin' : 'inpEnd').value;
+  const parsed = parseEzTime(raw);
+  if (parsed >= 0) {
+    currentItem[which] = parsed;
+    if (which === 'begin') {
+      currentItem.prep8 = raw.trim().endsWith('-');
+      currentItem._prepDelta = currentItem.prep8 ? 8 : 0;
+      updatePrep8Btn();
+    }
+    document.getElementById(which === 'begin' ? 'inpBegin' : 'inpEnd').value = parsed;
+    updateCutLenLabel();
+    drawWaveform();
+    scheduleSave();
+  } else if (raw.trim() === '') {
+    currentItem[which] = -1;
+    if (which === 'begin') {
+      currentItem.prep8 = false;
+      currentItem._prepDelta = 0;
+      updatePrep8Btn();
+    }
+    updateCutLenLabel();
+    drawWaveform();
+    scheduleSave();
+  } else {
+    showToast('时间格式无效（支持 85 / 1.25 / 1:25-）');
+  }
+}
+
+function updatePrep8Btn() {
+  const btn = document.getElementById('btnPrep8');
+  if (!btn || !currentItem) return;
+  if (currentItem.prep8) {
+    btn.textContent = '✅ 已含 8s 上台准备 (P 撤销)';
+    btn.className = 'sm amber';
+  } else {
+    btn.textContent = '⏱️ +8s 上台准备 (P)';
+    btn.className = 'sm';
+  }
+}
+
+function markBegin() {
+  if (!currentItem) return;
+  const s = Math.max(0, Math.round(audioEl.currentTime));
+  currentItem.begin = s;
+  currentItem.prep8 = false;
+  currentItem._prepDelta = 0;
+  document.getElementById('inpBegin').value = s;
+  updateCutLenLabel();
+  updatePrep8Btn();
+  drawWaveform();
+  scheduleSave();
+  showToast(`起点已设为 ${s}s`);
+}
+
+function markEnd() {
+  if (!currentItem) return;
+  const s = Math.max(0, Math.round(audioEl.currentTime));
+  currentItem.end = s;
+  document.getElementById('inpEnd').value = s;
+  updateCutLenLabel();
+  drawWaveform();
+  scheduleSave();
+  showToast(`终点已设为 ${s}s`);
+}
+
+function togglePrep8() {
+  if (!currentItem) return;
+  if (currentItem.begin < 0) {
+    showToast('⚠️ 请先按 [ 打出正片起点，再开启 8s 上台准备');
+    return;
+  }
+  if (!currentItem.prep8) {
+    const delta = Math.min(8, currentItem.begin);
+    currentItem._prepDelta = delta;
+    currentItem.begin = currentItem.begin - delta;
+    currentItem.prep8 = true;
+    document.getElementById('inpBegin').value = currentItem.begin;
+    showToast(`✅ 已添加 ${delta}s 上台准备时间 → 起点 ${currentItem.begin}s（再按 P 可撤销）`);
+  } else {
+    const restore = (currentItem._prepDelta && currentItem._prepDelta > 0) ? currentItem._prepDelta : 8;
+    const dur = getDuration();
+    currentItem.begin = dur > 0 ? Math.min(Math.round(dur), currentItem.begin + restore) : (currentItem.begin + restore);
+    currentItem.prep8 = false;
+    currentItem._prepDelta = 0;
+    document.getElementById('inpBegin').value = currentItem.begin;
+    showToast(`↩️ 已撤销 8s 上台准备 → 恢复起点 ${currentItem.begin}s`);
+  }
+  updateCutLenLabel();
+  updatePrep8Btn();
+  drawWaveform();
+  scheduleSave();
+}
+
+function toggleReadyAndNext() {
+  if (!currentItem) return;
+  const wasReady = currentItem.ready;
+  if (!wasReady && (currentItem.begin < 0 || currentItem.end <= currentItem.begin)) {
+    showToast('⚠️ 起止秒数还不完整，先打点再标记就绪哦');
+    return;
+  }
+  currentItem.ready = !wasReady;
+  updateReadyBtn();
+  scheduleSave(true);
+  updateReadyBadge();
+  renderQueueList();
+
+  if (!wasReady) {
+    const list = getVisibleList();
+    const next = list.find(it => !it.ready && it.id !== currentItem.id);
+    if (next) {
+      showToast('✅ 已就绪，自动跳转下一首！');
+      selectItem(next);
+    } else {
+      showToast('🎉 当前列表已全部标记就绪！');
+    }
+  }
+}
+
+function scheduleSave(immediate = false) {
+  if (!currentItem) return;
+  currentItem.has_draft = true;
+  document.getElementById('saveStatus').textContent = '保存草稿中...';
+  clearTimeout(saveTimer);
+  const run = async () => {
+    const payload = {
+      id: currentItem.id,
+      source: currentItem.source,
+      rel_path: currentItem.rel_path,
+      std_name: currentItem.std_name,
+      category: currentItem.category,
+      title: currentItem.title,
+      en_name: currentItem.en_name,
+      cn_name: currentItem.cn_name,
+      extra_aliases: currentItem.extra_aliases,
+      begin: Number(currentItem.begin ?? -1),
+      end: Number(currentItem.end ?? -1),
+      prep8: Boolean(currentItem.prep8),
+      extra_cuts: currentItem.extra_cuts || [],
+      ready: Boolean(currentItem.ready),
+    };
+    await fetch('/api/draft', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    document.getElementById('saveStatus').textContent = '已自动存草稿';
+    renderQueueList();
+  };
+  if (immediate) run();
+  else saveTimer = setTimeout(run, 250);
+}
+
+// Extra Cuts (Sidecar music_cuts.json)
+function renderExtraCuts() {
+  const wrap = document.getElementById('extraCutsContainer');
+  const cuts = (currentItem && currentItem.extra_cuts) ? currentItem.extra_cuts : [];
+  if (cuts.length === 0) {
+    wrap.innerHTML = `<div style="font-size:12px; color:var(--muted);">暂无额外档位（遇到变色、甩手、二番到结束等再点右上角「＋ 新增档位」即可）</div>`;
+    return;
+  }
+  wrap.innerHTML = cuts.map((c, idx) => `
+    <div class="extra-row">
+      <input value="${escapeHtml(c.name || '')}" placeholder="档位名(如 变色)" oninput="updateExtra(${idx}, 'name', this.value)" />
+      <div style="display:flex; gap:3px;">
+        <input value="${c.begin >= 0 ? c.begin : ''}" placeholder="起点" style="text-align:center; font-family:monospace;" onchange="updateExtraTime(${idx}, 'begin', this.value)" />
+        <button class="sm" title="取当前位置为起点" onclick="grabExtraTime(${idx}, 'begin')">[</button>
+      </div>
+      <div style="display:flex; gap:3px;">
+        <input value="${c.end >= 0 ? c.end : ''}" placeholder="终点" style="text-align:center; font-family:monospace;" onchange="updateExtraTime(${idx}, 'end', this.value)" />
+        <button class="sm" title="取当前位置为终点" onclick="grabExtraTime(${idx}, 'end')">]</button>
+      </div>
+      <input value="${escapeHtml(c.note || '')}" placeholder="备注 (选填)" oninput="updateExtra(${idx}, 'note', this.value)" />
+      <div style="display:flex; gap:4px;">
+        <button class="sm purple" onclick="auditionIntro(${c.begin}, ${c.end})" title="试听该档起手">Q</button>
+        <button class="sm purple" onclick="auditionOutro(${c.begin}, ${c.end})" title="试听该档收尾">E</button>
+        <button class="sm danger" onclick="removeExtraCut(${idx})">删</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function addExtraCut() {
+  if (!currentItem) return;
+  if (!currentItem.extra_cuts) currentItem.extra_cuts = [];
+  currentItem.extra_cuts.push({ name: '', begin: Math.round(audioEl.currentTime), end: -1, note: '' });
+  renderExtraCuts();
+  drawWaveform();
+  scheduleSave();
+}
+
+function updateExtra(idx, key, val) {
+  currentItem.extra_cuts[idx][key] = val;
+  scheduleSave();
+}
+
+function updateExtraTime(idx, key, val) {
+  const p = parseEzTime(val);
+  currentItem.extra_cuts[idx][key] = p >= 0 ? p : -1;
+  renderExtraCuts();
+  drawWaveform();
+  scheduleSave();
+}
+
+function grabExtraTime(idx, key) {
+  currentItem.extra_cuts[idx][key] = Math.max(0, Math.round(audioEl.currentTime));
+  renderExtraCuts();
+  drawWaveform();
+  scheduleSave();
+}
+
+function removeExtraCut(idx) {
+  currentItem.extra_cuts.splice(idx, 1);
+  renderExtraCuts();
+  drawWaveform();
+  scheduleSave();
+}
+
+// Playback & Real-time Fade Audition
+function togglePlay() {
+  if (!currentItem) return;
+  clearAuditionTimers();
+  ensureAudioGraph();
+  if (audioEl.paused) {
+    audioEl.play();
+  } else {
+    audioEl.pause();
+  }
+}
+
+function seekRel(delta) {
+  if (!currentItem || !audioEl.duration) return;
+  clearAuditionTimers();
+  audioEl.currentTime = Math.max(0, Math.min(audioEl.duration, audioEl.currentTime + delta));
+}
+
+function auditionIntro(customBegin, customEnd) {
+  if (!currentItem) return;
+  const b = (customBegin !== undefined) ? customBegin : currentItem.begin;
+  if (b < 0) { showToast('请先设置起点 ['); return; }
+  clearAuditionTimers();
+  ensureAudioGraph();
+
+  const useCd = document.getElementById('chkCountdown').checked;
+  const fadeInSec = (META.fade_in || 1000) / 1000.0;
+  const startSong = () => {
+    audioEl.currentTime = b;
+    const now = audioCtx.currentTime;
+    trackGainNode.gain.cancelScheduledValues(now);
+    if (b > 0 && fadeInSec > 0) {
+      trackGainNode.gain.setValueAtTime(0.001, now);
+      trackGainNode.gain.linearRampToValueAtTime(1.0, now + fadeInSec);
+    } else {
+      trackGainNode.gain.setValueAtTime(1.0, now);
+    }
+    audioEl.play();
+  };
+
+  if (useCd) {
+    audioEl.pause();
+    cdEl.currentTime = 0;
+    cdEl.play().catch(() => startSong());
+    cdEl.onended = () => { cdEl.onended = null; startSong(); };
+  } else {
+    startSong();
+  }
+}
+
+function auditionOutro(customBegin, customEnd) {
+  if (!currentItem) return;
+  const e = (customEnd !== undefined) ? customEnd : currentItem.end;
+  if (e <= 0) { showToast('请先设置终点 ]'); return; }
+  clearAuditionTimers();
+  ensureAudioGraph();
+
+  const fadeOutSec = (META.fade_out || 1000) / 1000.0;
+  const previewLen = 5.0;
+  const startAt = Math.max(0, e - previewLen);
+  const actualDur = e - startAt;
+
+  audioEl.currentTime = startAt;
+  const now = audioCtx.currentTime;
+  trackGainNode.gain.cancelScheduledValues(now);
+  trackGainNode.gain.setValueAtTime(1.0, now);
+  if (fadeOutSec > 0 && actualDur > fadeOutSec) {
+    trackGainNode.gain.setValueAtTime(1.0, now + actualDur - fadeOutSec);
+    trackGainNode.gain.linearRampToValueAtTime(0.001, now + actualDur);
+  }
+  audioEl.play();
+  auditionStopTimer = setTimeout(() => {
+    audioEl.pause();
+    clearAuditionTimers();
+  }, actualDur * 1000 + 80);
+}
+
+audioEl.addEventListener('play', () => { document.getElementById('btnPlay').textContent = '⏸ 暂停'; });
+audioEl.addEventListener('pause', () => { document.getElementById('btnPlay').textContent = '▶ 播放'; });
+
+// Canvas Waveform Rendering & Handle Dragging
+const canvas = document.getElementById('waveCanvas');
+const ctx = canvas.getContext('2d');
+const tooltip = document.getElementById('waveTooltip');
+
+function getDuration() {
+  return (waveData && waveData.duration) || audioEl.duration || 0;
+}
+
+function secToX(sec, width) {
+  const dur = getDuration();
+  if (!dur) return 0;
+  return (sec / dur) * width;
+}
+
+function xToSec(x, width) {
+  const dur = getDuration();
+  if (!dur) return 0;
+  return Math.max(0, Math.min(dur, (x / width) * dur));
+}
+
+function drawWaveform() {
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const dpr = window.devicePixelRatio || 1;
+  if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const W = rect.width, H = rect.height;
+  const rulerH = 20;
+  const midY = rulerH + (H - rulerH) / 2;
+  const maxBarH = (H - rulerH) * 0.44;
+
+  ctx.fillStyle = '#0a0f1d';
+  ctx.fillRect(0, 0, W, H);
+
+  const dur = getDuration();
+  // Ruler
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(0, 0, W, rulerH);
+  ctx.strokeStyle = '#1f2937';
+  ctx.beginPath(); ctx.moveTo(0, rulerH); ctx.lineTo(W, rulerH); ctx.stroke();
+
+  if (dur > 0) {
+    const step = dur > 240 ? 30 : 15;
+    ctx.fillStyle = '#64748b';
+    ctx.font = '10px monospace';
+    for (let s = 0; s <= dur; s += step) {
+      const x = secToX(s, W);
+      ctx.strokeStyle = '#1e293b';
+      ctx.beginPath(); ctx.moveTo(x, rulerH); ctx.lineTo(x, H); ctx.stroke();
+      const mm = Math.floor(s / 60), ss = String(s % 60).padStart(2, '0');
+      ctx.fillText(`${mm}:${ss}`, x + 3, 13);
+    }
+  }
+
+  // Extra cuts shaded regions
+  if (currentItem && currentItem.extra_cuts && dur > 0) {
+    for (const c of currentItem.extra_cuts) {
+      if (c.begin >= 0 && c.end > c.begin) {
+        const x1 = secToX(c.begin, W), x2 = secToX(c.end, W);
+        ctx.fillStyle = 'rgba(168, 85, 247, 0.20)';
+        ctx.fillRect(x1, rulerH, x2 - x1, H - rulerH);
+        ctx.strokeStyle = '#a855f7';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x1, rulerH, x2 - x1, H - rulerH);
+        if (c.name) {
+          ctx.fillStyle = '#e9d5ff';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.fillText(c.name, x1 + 4, H - 6);
+        }
+      }
+    }
+  }
+
+  // Main cut region + explicit 8s prep zone + independent single Begin/End vertical lines!
+  if (currentItem && dur > 0) {
+    const hasB = currentItem.begin >= 0;
+    const hasE = currentItem.end >= 0;
+    const x1 = hasB ? secToX(currentItem.begin, W) : -1;
+    const x2 = hasE ? secToX(currentItem.end, W) : -1;
+
+    // 1. Shaded region when both valid (or 8s prep band as soon as Begin + prep8 is set!)
+    if (hasB && currentItem.prep8) {
+      const prepEndSec = Math.min(dur, hasE && currentItem.end > currentItem.begin ? Math.min(currentItem.begin + 8, currentItem.end) : currentItem.begin + 8);
+      const xp = secToX(prepEndSec, W);
+      // Amber prep band
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.24)';
+      ctx.fillRect(x1, rulerH, Math.max(0, xp - x1), H - rulerH);
+      // Subtle diagonal stripes inside prep zone
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x1, rulerH, Math.max(0, xp - x1), H - rulerH);
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.30)';
+      ctx.lineWidth = 1;
+      for (let sx = x1 - (H - rulerH); sx < xp + (H - rulerH); sx += 8) {
+        ctx.beginPath();
+        ctx.moveTo(sx, H);
+        ctx.lineTo(sx + (H - rulerH), rulerH);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Dashed divider where main part begins (begin + 8s)
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(xp, rulerH);
+      ctx.lineTo(xp, H);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = '#fde68a';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.fillText('上台8s', x1 + 3, H - 6);
+
+      // Green main chorus area after 8s prep
+      if (hasE && currentItem.end > prepEndSec) {
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+        ctx.fillRect(xp, rulerH, x2 - xp, H - rulerH);
+      }
+    } else if (hasB && hasE && currentItem.end > currentItem.begin) {
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+      ctx.fillRect(x1, rulerH, x2 - x1, H - rulerH);
+    }
+
+    // 2. Independent Begin vertical line (visible immediately even before End is marked!)
+    if (hasB) {
+      ctx.fillStyle = currentItem.prep8 ? '#f59e0b' : '#10b981';
+      ctx.fillRect(x1 - 1.5, rulerH, 3, H - rulerH);
+      ctx.fillStyle = currentItem.prep8 ? '#fcd34d' : '#6ee7b7';
+      ctx.font = 'bold 11px monospace';
+      ctx.fillText(`起 ${currentItem.begin}s`, Math.min(W - 58, x1 + 4), rulerH + 13);
+    }
+
+    // 3. Independent End vertical line (visible immediately even before Begin is marked!)
+    if (hasE) {
+      ctx.fillStyle = '#10b981';
+      ctx.fillRect(x2 - 1.5, rulerH, 3, H - rulerH);
+      ctx.fillStyle = '#6ee7b7';
+      ctx.font = 'bold 11px monospace';
+      const endLbl = `终 ${currentItem.end}s`;
+      const lblX = (hasB && Math.abs(x2 - x1) < 70) ? Math.min(W - 58, x2 + 4) : Math.max(4, x2 - 52);
+      ctx.fillText(endLbl, lblX, rulerH + 13);
+    }
+  }
+
+  // Waveform bars
+  if (waveData && waveData.peaks) {
+    const peaks = waveData.peaks;
+    const rms = waveData.rms || [];
+    const n = peaks.length;
+    const barW = W / n;
+    const playX = secToX(audioEl.currentTime || 0, W);
+
+    for (let i = 0; i < n; i++) {
+      const x = i * barW;
+      const ph = peaks[i] * maxBarH;
+      const rh = (rms[i] || 0) * maxBarH;
+      const played = x <= playX;
+      ctx.fillStyle = played ? 'rgba(56, 189, 248, 0.65)' : 'rgba(148, 163, 184, 0.42)';
+      ctx.fillRect(x, midY - ph, Math.max(1, barW - 0.3), ph * 2);
+      // Inner RMS body makes chorus loudness jump out visually
+      ctx.fillStyle = played ? 'rgba(125, 211, 252, 0.92)' : 'rgba(203, 213, 225, 0.72)';
+      ctx.fillRect(x, midY - rh, Math.max(1, barW - 0.3), rh * 2);
+    }
+  }
+
+  // Playhead
+  if (dur > 0) {
+    const px = secToX(audioEl.currentTime || 0, W);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(px - 1, rulerH, 2, H - rulerH);
+  }
+}
+
+function drawLoop() {
+  if (currentItem) {
+    document.getElementById('timeReadout').textContent = `${fmtSec(audioEl.currentTime)} / ${fmtSec(getDuration())}`;
+    drawWaveform();
+  }
+  requestAnimationFrame(drawLoop);
+}
+
+canvas.addEventListener('mousedown', (e) => {
+  if (!currentItem || !getDuration()) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const bx = currentItem.begin >= 0 ? secToX(currentItem.begin, rect.width) : -999;
+  const ex = currentItem.end >= 0 ? secToX(currentItem.end, rect.width) : -999;
+
+  if (Math.abs(x - bx) < 9) {
+    draggingHandle = 'begin';
+  } else if (Math.abs(x - ex) < 9) {
+    draggingHandle = 'end';
+  } else {
+    clearAuditionTimers();
+    audioEl.currentTime = xToSec(x, rect.width);
+  }
+});
+
+canvas.addEventListener('mousemove', (e) => {
+  if (!currentItem || !getDuration()) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+  const sec = xToSec(x, rect.width);
+
+  tooltip.style.display = 'block';
+  tooltip.style.left = Math.min(rect.width - 96, Math.max(4, x + 8)) + 'px';
+  tooltip.textContent = `${fmtSec(sec)} (${Math.round(sec)}s)`;
+
+  if (draggingHandle) {
+    const rounded = Math.round(sec);
+    currentItem[draggingHandle] = rounded;
+    document.getElementById(draggingHandle === 'begin' ? 'inpBegin' : 'inpEnd').value = rounded;
+    updateCutLenLabel();
+    drawWaveform();
+    return;
+  }
+
+  const bx = currentItem.begin >= 0 ? secToX(currentItem.begin, rect.width) : -999;
+  const ex = currentItem.end >= 0 ? secToX(currentItem.end, rect.width) : -999;
+  canvas.style.cursor = (Math.abs(x - bx) < 9 || Math.abs(x - ex) < 9) ? 'ew-resize' : 'crosshair';
+});
+
+window.addEventListener('mouseup', () => {
+  if (draggingHandle) {
+    draggingHandle = null;
+    scheduleSave();
+  }
+});
+canvas.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
+
+// Global Keyboard Shortcuts
+window.addEventListener('keydown', (e) => {
+  const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+  const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
+  if (e.ctrlKey && e.key === 'Enter') {
+    e.preventDefault();
+    toggleReadyAndNext();
+    return;
+  }
+  if (isTyping || !currentItem) return;
+
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); seekRel(e.shiftKey ? -5 : -1); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); seekRel(e.shiftKey ? 5 : 1); }
+  else if (e.key === '[') { e.preventDefault(); markBegin(); }
+  else if (e.key === ']') { e.preventDefault(); markEnd(); }
+  else if (e.key === 'p' || e.key === 'P') { e.preventDefault(); togglePrep8(); }
+  else if (e.key === 'q' || e.key === 'Q') { e.preventDefault(); auditionIntro(); }
+  else if (e.key === 'e' || e.key === 'E') { e.preventDefault(); auditionOutro(); }
+});
+
+// Patch Preview Modal
+async function openPatchModal() {
+  document.getElementById('patchModal').classList.add('open');
+  const body = document.getElementById('patchModalBody');
+  body.innerHTML = '正在生成审核预览...';
+  const patch = await (await fetch('/api/preview_patch')).json();
+
+  if (patch.ready_count === 0) {
+    body.innerHTML = `<div style="padding:20px; text-align:center; color:var(--muted);">
+      当前还没有标记为「✅ 已就绪」的曲目（草稿总数：${patch.draft_count}）。<br/>
+      请先在打点台标好起止并点右上角「✅ 标记已就绪」。
+    </div>`;
+    return;
+  }
+
+  let html = `<p style="margin-top:0;">共 <b>${patch.ready_count}</b> 首已就绪曲目（草稿模式：以下变更仅作预览/导出补丁，<b>不会</b>自动修改正式曲库）：</p>`;
+  if (patch.file_moves.length) {
+    html += `<h4>📁 文件归档计划 (${patch.file_moves.length})</h4><pre class="patch-pre">${
+      patch.file_moves.map(m => `${m.from}  →  ${m.to}`).join('\n')
+    }</pre>`;
+  }
+  html += `<h4>📄 music_info.csv 拟写入 (${patch.csv_rows.length})</h4><pre class="patch-pre">${
+    patch.csv_rows.map(r => `${r.Name_plain} | ${r.Begin}~${r.End}s | ${r.Path_plain}`).join('\n')
+  }</pre>`;
+  html += `<h4>📊 music_alias.xlsx 拟写入 (${patch.xlsx_rows.length})</h4><pre class="patch-pre">${
+    patch.xlsx_rows.map(r => r.join('  |  ')).join('\n')
+  }</pre>`;
+  if (Object.keys(patch.extra_cuts).length) {
+    html += `<h4>🟣 旁路 music_cuts.json 额外档位</h4><pre class="patch-pre">${JSON.stringify(patch.extra_cuts, null, 2)}</pre>`;
+  }
+  body.innerHTML = html;
+}
+
+function closePatchModal() {
+  document.getElementById('patchModal').classList.remove('open');
+}
+
+async function exportPatchFile() {
+  const res = await (await fetch('/api/export_patch', { method: 'POST' })).json();
+  showToast(`💾 已导出审核补丁至 playground/ingest_patch.json (${res.ready_count} 首)`);
+}
+
+init();
+</script>
+</body>
+</html>

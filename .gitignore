@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Audio files (do not commit copyrighted music or rendered mixes)
+*.mp3
+*.wav
+*.flac
+*.ogg
+*.m4a
+music/*
+!music/.gitkeep
+漏斗/*
+!漏斗/.gitkeep
+
+# Local working files & backups
+funnel/drafts/
+funnel/backups/
+output_chart.csv
+report.txt
+*.log
+.DS_Store
+Thumbs.db
